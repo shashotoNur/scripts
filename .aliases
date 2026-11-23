@@ -194,6 +194,9 @@ alias ghclone="gh repo list \"$1\" --limit 9999 | while read -r repo_name _; do 
 # Input Method/Keyboard Layout Toggle
 alias togglekey='[ "$(ibus engine)" = "ibus-avro" ] && ibus engine xkb:us::eng || ibus engine ibus-avro'
 
+# Load SSH Key
+alias sshload='eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519'
+
 # Windows Application Runner (Bottles)
 bottlesrun() {
     if [ -z "$1" ] || [ -z "$2" ]; then
