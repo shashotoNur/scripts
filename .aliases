@@ -68,6 +68,7 @@ alias whoisit='echo "$USER@$HOST"'      # Simple user/host display
 alias showmac='echo "Wired (eno1) MAC: $(ip a show eno1 | grep -oP "link/ether \K[^ ]+")" && echo "Wireless (wlo1) MAC: $(ip a show wlo1 | grep -oP "link/ether \K[^ ]+")"'
 alias lsblkk='lsblk -o NAME,FSTYPE,PARTLABEL,LABEL,MOUNTPOINT,TYPE,TRAN,SIZE,MODEL,VENDOR'  # Detailed lsblk
 alias diskspace='df -hT --exclude-type=tmpfs --exclude-type=devtmpfs'                       # Human-readable disk usage
+alias execwatch="sudo bpftrace -e 'tracepoint:syscalls:sys_enter_execve { printf(\"%s -> %s\n\", comm, str(args->filename)); }'"
 
 # VPN
 alias vpnup="sudo wg-quick up nexus-JP-FREE33"

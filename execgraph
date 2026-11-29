@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Usage: execgraph.sh [output.svg]   (Ctrl-C to stop capturing and render)
+out="${1:-execgraph-$(date +%Y%m%d-%H%M%S).svg}"
+log="$(mktemp)"
+trap : INT   # Ctrl-C stops bpftrace only, then rendering continues
+
+echo "Recording process executions -> $(realpath -m "$out")"
+echo "Press Ctrl-C to stop and render."
+
+sudo bpftrace -q -e '
+tracepoint:syscalls:sys_enter_execve
+{
+  printf("%d %d %s\n", pid, curtask->real_parent->tgid, str(args->filename));
+}' | tee "$log" >/dev/null
+
+echo "Rendering..."
+awk '
+  $1 ~ /^[0-9]+$/ { n=$3; sub(/.*\//,"",n); lab[$1]=n; par[$1]=$2 }
+  END {
+    print "digraph G { rankdir=LR; node [shape=box, fontname=monospace]"
+    for (p in par) {
+      q = par[p]
+      if (!(q in lab)) { c = q; f = "/proc/" q "/comm"; getline c < f; close(f); lab[q] = c }
+      printf "p%s -> p%s;\n", q, p
+    }
+    for (p in lab) printf "p%s [label=\"%s\\n%s\"];\n", p, lab[p], p
+    print "}"
+  }' "$log" | dot -Tsvg -o "$out" && echo "Wrote $(realpath "$out")"
+rm -f "$log"
