@@ -69,6 +69,7 @@ alias showmac='echo "Wired (eno1) MAC: $(ip a show eno1 | grep -oP "link/ether \
 alias lsblkk='lsblk -o NAME,FSTYPE,PARTLABEL,LABEL,MOUNTPOINT,TYPE,TRAN,SIZE,MODEL,VENDOR'  # Detailed lsblk
 alias diskspace='df -hT --exclude-type=tmpfs --exclude-type=devtmpfs'                       # Human-readable disk usage
 alias execwatch="sudo bpftrace -e 'tracepoint:syscalls:sys_enter_execve { printf(\"%s -> %s\n\", comm, str(args->filename)); }'"
+alias lastupdate='last_date=$(grep "starting full system upgrade" /var/log/pacman.log | tail -n 1 | awk -F"[][]" "{print \$2}"); [ -n "$last_date" ] && echo "Last updated: $last_date ($(( ($(date +%s) - $(date -d "$last_date" +%s)) / 86400 )) days ago)" || echo "No full system upgrade found"'
 
 # VPN
 alias vpnup="sudo wg-quick up nexus-JP-FREE33"
@@ -87,11 +88,34 @@ alias cpb=wl-copy              # Copy to clipboard (requires wl-clipboard)
 alias 0x0="curl -F 'file=@-' 0x0.st" # Upload pipe data to 0x0.st
 alias fastfetch='fastfetch --logo-type kitty'
 alias rn='f(){ n=$1; shift; for i in $(seq 1 $n); do "$@"; done; unset f; }; f'
-cointoss() {
-  local n=${1:-1}
-  for ((i = 0; i < n; i++)); do
-    (( RANDOM % 2 )) && echo "Tails" || echo "Heads"
-  done
+cointoss () {
+	local n=${1:-1} i heads=0 tails=0 per_row=10 row_start=1 line="" w p
+
+	# Accept only positive integers without leading zeros; otherwise toss once
+	[[ $n =~ ^[1-9][0-9]*$ ]] || n=1
+	w=${#n}
+
+	for ((i = 1; i <= n; i++)); do
+		if (( RANDOM % 2 )); then
+			line+="T "; ((tails++))
+		else
+			line+="H "; ((heads++))
+		fi
+
+		# Flush a row when full or on the last toss
+		if (( i % per_row == 0 || i == n )); then
+			printf '%*d-%*d | %s\n' "$w" "$row_start" "$w" "$i" "$line"
+			line=""; row_start=$((i + 1))
+		fi
+	done
+
+	echo
+	echo "H = Heads, T = Tails"
+	echo "Total : $n"
+	p=$(( heads * 1000 / n ))
+	printf 'Heads : %d (%d.%d%%)\n' "$heads" $((p / 10)) $((p % 10))
+	p=$(( tails * 1000 / n ))
+	printf 'Tails : %d (%d.%d%%)\n' "$tails" $((p / 10)) $((p % 10))
 }
 
 
