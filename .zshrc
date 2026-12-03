@@ -1,3 +1,4 @@
+unsetopt HIST_SAVE_BY_COPY
 export PATH="$HOME/Workspace/Repositories/scripts:$PATH"
 
 # Opening Message
