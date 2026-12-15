@@ -212,6 +212,7 @@ alias emu8086='WINEPREFIX=~/.emu8086_wine wine ~/.emu8086_wine/drive_c/emu8086/e
 
 # Youtube Music playlist download
 alias ytmusic="yt-dlp -x --audio-format mp3 --download-archive archive.txt --embed-thumbnail --embed-metadata" # ytmusic --cookies <cookies.txt> <url>
+alias synclikedmusic="ytmusic 'https://www.youtube.com/playlist?list=LM' --cookies cookies.txt"
 
 # Github clone all of user's repositories
 alias ghclone="gh repo list \"$1\" --limit 9999 | while read -r repo_name _; do gh repo clone \"$repo_name\"; done"
