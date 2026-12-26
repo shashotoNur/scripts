@@ -10,6 +10,7 @@ alias cale='cal -3'
 alias grep='rg'                # Use ripgrep (rg) as default grep
 alias rm=rmtrash               # Safer remove (moves to trash)
 alias rmdir=rmdirtrash         # Safer remove directory (moves to trash)
+alias visudo='EDITOR=nano usr/bin/visudo'	# Sudo editor in nano
 alias ping='ping -c 5'
 alias pingg='ping archlinux.org'
 alias :q='exit'                                 # Quicker exit
@@ -45,6 +46,7 @@ alias delete-empty-files='find . -type f -empty -delete'
 alias g=git
 alias ga='git add'
 alias gc='git commit --verbose'
+alias guc='git reset HEAD~1'
 alias gcb='git checkout -b'
 alias gcmsg='git commit --message'
 alias gco='git checkout'

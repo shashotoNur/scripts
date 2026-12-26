@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+AUR_DIR="${2:-}"
+PACKAGE_NAME="${3:-}"
+
+die() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+info() {
+    echo
+    echo "==> $*"
+}
+
+if [[ $# -lt 1 || $# -gt 3 ]]; then
+    echo "Usage: $0 <version> [aur-directory] [package-name]"
+    exit 1
+fi
+
+VERSION="${1#v}"
+TAG="v${VERSION}"
+
+[[ -n "$VERSION" ]] || die "Invalid version."
+
+git rev-parse --show-toplevel >/dev/null 2>&1 ||
+    die "Run this script from inside a Git repository."
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+info "Checking main repository..."
+[[ -z "$(git status --porcelain)" ]] ||
+    die "Main repository has uncommitted changes."
+
+BRANCH="$(git branch --show-current)"
+
+[[ -n "$BRANCH" ]] ||
+    die "Detached HEAD. Switch to a branch first."
+
+git fetch origin
+
+UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)" ||
+    die "Current branch has no upstream configured."
+
+[[ "$(git rev-list --count "${UPSTREAM}..HEAD")" -eq 0 ]] ||
+    die "Local commits have not been pushed."
+
+[[ "$(git rev-list --count "HEAD..${UPSTREAM}")" -eq 0 ]] ||
+    die "Local branch is behind its upstream."
+
+git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null &&
+    die "Tag ${TAG} already exists."
+
+info "Creating signed tag ${TAG}..."
+git tag -s "$TAG" -m "${TAG}"
+
+info "Pushing tag to origin..."
+git push origin "$TAG"
+
+if [[ -z "$AUR_DIR" ]]; then
+    [[ -n "$PACKAGE_NAME" ]] ||
+        AUR_DIR="packaging"
+fi
+
+if [[ -n "$AUR_DIR" ]]; then
+    AUR_PATH="$ROOT_DIR/$AUR_DIR"
+else
+    AUR_PATH=""
+fi
+
+if [[ -z "$PACKAGE_NAME" ]]; then
+    [[ -d "$AUR_PATH" ]] ||
+        die "AUR directory does not exist: $AUR_PATH"
+
+    [[ -f "$AUR_PATH/PKGBUILD" ]] ||
+        die "No PKGBUILD found in $AUR_PATH"
+
+    PACKAGE_NAME="$(sed -n 's/^pkgname=//p' "$AUR_PATH/PKGBUILD" | head -n1)"
+fi
+
+[[ -n "$PACKAGE_NAME" ]] ||
+    die "Could not determine package name."
+
+if [[ -z "$AUR_DIR" || "$AUR_DIR" == "packaging" ]]; then
+    AUR_PATH="$ROOT_DIR/packaging/$PACKAGE_NAME"
+fi
+
+[[ -d "$AUR_PATH" ]] ||
+    die "AUR directory does not exist: $AUR_PATH"
+
+cd "$AUR_PATH"
+git rev-parse --show-toplevel >/dev/null 2>&1 ||
+    die "AUR directory is not a Git repository."
+
+info "Checking AUR repository..."
+[[ -z "$(git status --porcelain)" ]] ||
+    die "AUR repository has uncommitted changes."
+
+[[ -f PKGBUILD ]] ||
+    die "PKGBUILD not found."
+
+info "Cleaning previous build artifacts..."
+rm -rf src pkg ./*.tar*
+
+info "Updating package version..."
+sed -i -E "s/^pkgver=.*/pkgver=${VERSION}/" PKGBUILD
+
+info "Updating checksums..."
+updpkgsums
+
+info "Generating .SRCINFO..."
+makepkg --printsrcinfo > .SRCINFO
+
+info "Building package..."
+makepkg -f
+
+info "Package built successfully."
+
+info "Committing AUR changes..."
+git add PKGBUILD .SRCINFO
+git diff --cached --quiet &&
+    die "No AUR changes detected."
+git commit -m "${TAG}"
+
+info "Pushing AUR repository..."
+git push
+
+echo
+echo "========================================"
+echo "Successfully published ${PACKAGE_NAME} ${TAG}"
+echo "========================================"
